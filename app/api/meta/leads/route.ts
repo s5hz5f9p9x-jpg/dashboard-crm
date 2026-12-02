@@ -15,8 +15,7 @@ import { db } from "@/lib/db/client";
 import { prospectos } from "@/lib/db/schema";
 import { firmaValida, extraerLeads, mapearCamposLead, type CampoLead } from "@/lib/meta/webhook";
 import { registrarEtapaEnMeta } from "@/app/actions/meta";
-
-const VERSION_API = "v25.0";
+import { tokenParaLeads, VERSION_API } from "@/lib/meta/token-pagina";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -31,10 +30,8 @@ export async function GET(req: Request) {
   return new NextResponse("forbidden", { status: 403 });
 }
 
-async function traerDatosDelLead(leadgenId: string): Promise<CampoLead[]> {
-  const token = process.env.META_PAGE_ACCESS_TOKEN;
-  if (!token) throw new Error("Falta META_PAGE_ACCESS_TOKEN");
-
+async function traerDatosDelLead(leadgenId: string, pageId: string | null): Promise<CampoLead[]> {
+  const token = await tokenParaLeads(pageId);
   const url = `https://graph.facebook.com/${VERSION_API}/${leadgenId}?access_token=${encodeURIComponent(token)}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Graph API ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -73,7 +70,7 @@ export async function POST(req: Request) {
         .where(eq(prospectos.meta_lead_id, lead.leadgenId));
       if (yaExiste) continue;
 
-      const campos = await traerDatosDelLead(lead.leadgenId);
+      const campos = await traerDatosDelLead(lead.leadgenId, lead.pageId);
       const datos = mapearCamposLead(campos);
 
       const [creado] = await db

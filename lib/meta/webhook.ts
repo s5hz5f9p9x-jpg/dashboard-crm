@@ -25,6 +25,7 @@ export function firmaValida(cuerpoCrudo: string, cabecera: string | null, appSec
 
 export interface LeadNotificado {
   leadgenId: string;
+  pageId: string | null;
   formId: string | null;
   adId: string | null;
   creadoEn: Date | null;
@@ -32,7 +33,7 @@ export interface LeadNotificado {
 
 interface CambioLeadgen {
   field?: string;
-  value?: { leadgen_id?: string; form_id?: string; ad_id?: string; created_time?: number };
+  value?: { leadgen_id?: string; page_id?: string; form_id?: string; ad_id?: string; created_time?: number };
 }
 
 /**
@@ -41,7 +42,7 @@ interface CambioLeadgen {
  */
 export function extraerLeads(cuerpo: unknown): LeadNotificado[] {
   const leads: LeadNotificado[] = [];
-  const entradas = (cuerpo as { entry?: { changes?: CambioLeadgen[] }[] })?.entry;
+  const entradas = (cuerpo as { entry?: { id?: string; changes?: CambioLeadgen[] }[] })?.entry;
   if (!Array.isArray(entradas)) return leads;
 
   for (const entrada of entradas) {
@@ -51,6 +52,7 @@ export function extraerLeads(cuerpo: unknown): LeadNotificado[] {
       if (!id) continue;
       leads.push({
         leadgenId: String(id),
+        pageId: cambio.value?.page_id ? String(cambio.value.page_id) : entrada?.id ? String(entrada.id) : null,
         formId: cambio.value?.form_id ? String(cambio.value.form_id) : null,
         adId: cambio.value?.ad_id ? String(cambio.value.ad_id) : null,
         creadoEn: cambio.value?.created_time ? new Date(cambio.value.created_time * 1000) : null,
